@@ -168,8 +168,8 @@ function make_danmaku_request_args(method, url, headers, body)
 
     if url:find("api%.dandanplay%.") then
         local time = os.time()
-        local appid = "UgjRIH45lE1BBLNmir1WKw=="
-        local app_accept = "SzuWlFZAPRMqeWf9qmfp8dcvYr3hvxuSrIRZuAeEfko="
+        local appid = "/Z4crN9j6TyQrYyVEFCxWA=="
+        local app_accept = "NMtpf4KQKT7UZ2xOfRx3Om1GR5LapgjO/NLk1IkERaeSL2T0irjewT9Dx+sl0i/9"
         table.insert(args, '-H')
         table.insert(args, string.format('X-AppId: %s', AES.ECB.decrypt(KEY, Base64.decode(appid))))
         table.insert(args, '-H')
@@ -355,7 +355,7 @@ local function match_anime()
     local function final_cb()
         if not matched then
             show_message("文件名匹配失败，请手动搜索...", 5)
-            msg.warn("⚠️ 文件名匹配失败：所有服务器均未找到合适结果")
+            msg.error("🚫 文件名匹配失败：所有服务器均未找到合适结果")
             mp.commandv("script-message", "auto_load_fallback")
         end
     end
@@ -377,7 +377,7 @@ local function match_file(file_path, file_name, callback, session)
     hash_client.request(normalize(file_path), function(hash)
         -- ── 会话过期校验 ──
         if session ~= match_session then
-            msg.verbose(("⚠️ 哈希匹配会话已过期(session=%d current=%d)，旧匹配链作废")
+            msg.verbose(("☢️ 哈希匹配会话已过期(session=%d current=%d)，旧匹配链作废")
                 :format(session, match_session))
             return
         end
@@ -385,7 +385,7 @@ local function match_file(file_path, file_name, callback, session)
         -- ── 哈希状态判定与日志 ──
         local hash_ok = (type(hash) == "string" and #hash == 32)
         if not hash_ok then
-            msg.warn(("⚠️ 哈希匹配：hash 计算失败(得到 %s)，降级为假哈希 + 文件名匹配"):format(tostring(hash)))
+            msg.warn(("☢️ 哈希匹配：hash 计算失败(得到 %s)，降级为假哈希 + 文件名匹配"):format(tostring(hash)))
             msg.warn("   计算失败可能的降级原因: worker 未就绪 / 启动超时 / 计算超时 / 文件不可读")
             show_message("哈希获取计算失败，回退文件名匹配", 5)
         end
@@ -460,24 +460,24 @@ local function match_file(file_path, file_name, callback, session)
 
             if err then
                 last_error = err
-                msg.warn(("🚫 哈希匹配：server=%s 请求失败: %s")
+                msg.error(("🚫 哈希匹配：server=%s 请求失败: %s")
                     :format(tostring(server), tostring(err)))
                 return
             end
             if not out or out == "" then
-                msg.warn(("🚫 哈希匹配：server=%s 返回空响应")
+                msg.error(("🚫 哈希匹配：server=%s 返回空响应")
                     :format(tostring(server)))
                 return
             end
             local data = utils.parse_json(out)
             if not data then
-                msg.warn(("🚫 哈希匹配：server=%s JSON 解析失败 (前 120 字符): %s")
+                msg.error(("🚫 哈希匹配：server=%s JSON 解析失败 (前 120 字符): %s")
                     :format(tostring(server), tostring(out):sub(1, 120)))
                 return
             end
             if data.errorCode and tonumber(data.errorCode) ~= 0 then
                 last_error = data.errorMessage or ("errorCode=" .. tostring(data.errorCode))
-                msg.warn(("🚫 哈希匹配：server=%s 服务端错误 code=%s msg=%s")
+                msg.error(("🚫 哈希匹配：server=%s 服务端错误 code=%s msg=%s")
                     :format(tostring(server), tostring(data.errorCode), tostring(data.errorMessage)))
                 return
             end
@@ -489,7 +489,7 @@ local function match_file(file_path, file_name, callback, session)
             end
             local first = data.matches and data.matches[1]
             if not first or not first.episodeId then
-                msg.warn(("🚫 哈希匹配：server=%s 返回 isMatched=true 但 matches 无效: %s")
+                msg.error(("🚫 哈希匹配：server=%s 返回 isMatched=true 但 matches 无效: %s")
                     :format(tostring(server), utils.format_json(data.matches or {})))
                 return
             end
@@ -520,14 +520,14 @@ local function match_file(file_path, file_name, callback, session)
             else
                 detail = ("%d/%d 个服务器已响应，但均未命中")
                     :format(responded_count, #servers)
-                msg.warn("⚠️ 哈希匹配：" .. detail)
+                msg.warn("☢️ 哈希匹配：" .. detail)
             end
             if last_error then
-                msg.warn("⚠️ 哈希匹配-最后一次错误: " .. tostring(last_error))
+                msg.warn("☢️ 哈希匹配-最后一次错误: " .. tostring(last_error))
             end
 
             show_message("哈希匹配未命中，回退文件名匹配...", 5)
-            if callback then pcall(callback, "⚠️ 没有找到 hash 匹配的剧集: " .. detail) end
+            if callback then pcall(callback, "没有找到 hash 匹配的剧集: " .. detail) end
         end
 
         cancel_fn = parallel_requests(servers, build_args, per_response, final_cb,
@@ -578,7 +578,7 @@ function match_danmaku(file_name, file_path)
             -- 文件存在性/大小检查，避免 curl 静默截断
             local info = temp_path and utils.file_info(temp_path)
             if not (info and info.is_file) or (info.size or 0) == 0 then
-                msg.warn("⚠️ 哈希匹配（网络流）：临时文件不存在或为空，跳过哈希")
+                msg.warn("☢️ 哈希匹配（网络流）：临时文件不存在或为空，跳过哈希")
                 show_message("哈希匹配：下载文件为空，尝试文件名匹配...", 5)
                 match_anime()
                 return
@@ -691,7 +691,7 @@ function handle_fetched_danmaku(data, url, from_menu)
                 DANMAKU.sources[url] = {from = "api_server"}
             end
             show_message("该集弹幕内容为空，结束加载", 3)
-            msg.warn("⚠️ 弹幕源获取：该集弹幕内容为空")
+            msg.warn("☢️ 弹幕源获取：该集弹幕内容为空")
             if not from_menu then
                 mp.commandv("script-message", "auto_load_fallback")
             end
@@ -700,7 +700,7 @@ function handle_fetched_danmaku(data, url, from_menu)
         save_danmaku_data(data["comments"], url, "api_server")
         load_danmaku(from_menu)
     else
-        msg.warn("⚠️ 弹幕源获取：响应无 data.comments")
+        msg.warn("☢️ 弹幕源获取：响应无 data.comments")
         show_message("弹幕源获取：无数据", 3)
         if not from_menu then
             mp.commandv("script-message", "auto_load_fallback")
